@@ -12,4 +12,6 @@ repository and are published here with `tools/deploy_site.sh`.
   licensed under the AGPL-3.0 (see `vendor/LICENSE-swisseph.txt`); Astrodienst also offers a
   professional licence.
 - Saved charts: 74 public figures from the Astro-Databank, Rodden AA or A.
+- Places: `places.js` holds 18,133 cities from GeoNames (https://www.geonames.org, CC BY 4.0),
+  every Indian place from 5,000 people, the neighbours from 20,000, the world from 50,000.
 - Type: Anek Latin and Anek Devanagari from Google Fonts.

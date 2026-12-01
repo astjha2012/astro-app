@@ -87,17 +87,18 @@ export const HOME_CSS = `
 .coord{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.coord input{background:transparent;border:0;padding:4px 0;font-size:17px;font-weight:500;outline:none;width:100%}
 .coord input::placeholder{color:inherit;opacity:.35}
 .err{margin:0;font-size:15px;line-height:1.4;font-weight:600}
-.ampm{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.opt{background:transparent;border:0;padding:6px 0 8px;min-height:44px;cursor:pointer;text-align:left;font-size:44px;line-height:1;letter-spacing:-.03em;text-transform:uppercase;font-weight:500;font-stretch:80%;opacity:.5;transition:opacity .3s,font-stretch .45s cubic-bezier(.33,1,.32,1),font-weight .45s cubic-bezier(.33,1,.32,1)}
-.opt[aria-checked=true]{opacity:1;font-weight:800;font-stretch:125%}
-.opt:focus-visible,.sgr:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.trow{display:flex;align-items:center;gap:16px}.trow .field{flex:1;min-width:0}
+.ap{background:transparent;border:0;padding:8px 0;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:22px;line-height:1;letter-spacing:-.02em;text-transform:uppercase;font-weight:800;font-stretch:125%}
+.ud{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.6}
+.ap:focus-visible,.sgr:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .sug{display:flex;flex-direction:column;margin-top:2px}.sug[hidden]{display:none}
-.sgr{background:transparent;border:0;padding:10px 0;min-height:44px;cursor:pointer;text-align:left;font-size:20px;line-height:1;letter-spacing:-.03em;text-transform:uppercase;font-weight:800;font-stretch:125%;opacity:.8}
+.sgr{display:flex;justify-content:space-between;align-items:baseline;gap:16px;width:100%;background:transparent;border:0;padding:10px 0;min-height:44px;cursor:pointer;text-align:left}
+.sgr .n{font-size:20px;line-height:1;letter-spacing:-.03em;text-transform:uppercase;font-weight:800;font-stretch:125%}.sgr .d{font-size:13px;font-weight:500;opacity:.7;text-align:right}
 `;
 
 export function home(error = '', q = {}, step = 0) {
   const v = (k) => esc(q[k] || '');
-  const ampm = (q.ampm || '').toUpperCase();
+  const ampm = (q.ampm || '').toUpperCase() === 'PM' ? 'PM' : 'AM';
   const err = error ? `<p class="err rise">${esc(error)}</p>` : '';
   const errWhen = step === 2 ? '' : err, errWhere = step === 2 ? err : '';  // the message sits by the field it is about
   const body = `<div class="col">
@@ -108,8 +109,7 @@ export function home(error = '', q = {}, step = 0) {
 <p class="note">Only the name goes on your share cards. Birth date, time and place never do, and they stay on this phone.</p></section>
 <section class="sect rise" style="animation-delay:.08s"><h2 class="h2">Born when</h2>
 <div class="fld"><label class="lab" for="date">Date of birth</label><input class="field" id="date" name="date" value="${v('date')}" placeholder="DD/MM/YYYY" inputmode="numeric" maxlength="10" enterkeyhint="next"></div>
-<div class="fld"><label class="lab" for="time">Time, as exact as you have</label><input class="field" id="time" name="time" value="${v('time')}" placeholder="HH:MM" inputmode="numeric" maxlength="5" enterkeyhint="next"></div>
-<div class="fld"><span class="lab" id="ampm-lab">AM or PM</span><div class="ampm" role="radiogroup" aria-labelledby="ampm-lab"><button type="button" class="opt" role="radio" data-v="AM" aria-checked="${ampm === 'AM'}">AM</button><button type="button" class="opt" role="radio" data-v="PM" aria-checked="${ampm === 'PM'}">PM</button></div><input type="hidden" name="ampm" id="ampm" value="${ampm}"></div>
+<div class="fld"><label class="lab" for="time">Time, as exact as you have</label><div class="trow"><input class="field" id="time" name="time" value="${v('time')}" placeholder="HH:MM" inputmode="numeric" maxlength="5" enterkeyhint="next"><button type="button" class="ap" id="ap" aria-label="${ampm}, tap for ${ampm === 'PM' ? 'AM' : 'PM'}"><span id="ap-v">${ampm}</span><svg class="ud" viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M1.5 6 L5 2.5 L8.5 6"/><path d="M1.5 10 L5 13.5 L8.5 10"/></svg></button></div><input type="hidden" name="ampm" id="ampm" value="${ampm}"></div>
 ${errWhen}<p class="note">Ten minutes moves the lagna about 2°30′.</p></section>
 <section class="sect rise" style="animation-delay:.16s"><h2 class="h2">Born where</h2>
 <div class="fld"><label class="lab" for="place">City of birth</label><input class="field" id="place" name="place" value="${v('place')}" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug"><div class="sug" id="sug" role="listbox" aria-label="Cities" hidden></div></div>
@@ -120,8 +120,7 @@ ${errWhere}<p class="note">The city gives longitude, latitude and the time zone 
 </div>`;
   const mount = (signal, ctx) => {
     const $ = (id) => document.getElementById(id);
-    const form = $('ob'), name = $('name'), date = $('date'), time = $('time'), ampmIn = $('ampm'), place = $('place'), sug = $('sug'), draw = $('draw');
-    const opts = [...form.querySelectorAll('.opt')];
+    const form = $('ob'), name = $('name'), date = $('date'), time = $('time'), ampmIn = $('ampm'), ap = $('ap'), apv = $('ap-v'), place = $('place'), sug = $('sug'), draw = $('draw');
     // the separators appear as you type and go when you delete; a finished field hands over to the next
     const mask = (el, fn, done) => el.addEventListener('input', (e) => {
       const del = (e.inputType || '').startsWith('delete');
@@ -130,20 +129,25 @@ ${errWhere}<p class="note">The city gives longitude, latitude and the time zone 
       if (!del) done(out);
     });
     mask(date, maskDate, (out) => { if (out.length === 10) time.focus(); });
-    mask(time, maskTime, (out) => { if (/^\d{1,2}:\d{2}$/.test(out) && !ampmIn.value) opts[0].focus(); });
-    opts.forEach((b) => b.addEventListener('click', () => {
-      opts.forEach((o) => o.setAttribute('aria-checked', o === b ? 'true' : 'false')); ampmIn.value = b.dataset.v;
-      (place.value ? draw : place).focus();
-    }));
+    mask(time, maskTime, (out) => { if (/^\d{1,2}:\d{2}$/.test(out)) ap.focus(); });
+    // AM or PM: a tap flips it, the arrows on the keyboard set it
+    const setAp = (val) => { ampmIn.value = val; apv.textContent = val; ap.setAttribute('aria-label', `${val}, tap for ${val === 'PM' ? 'AM' : 'PM'}`); };
+    ap.addEventListener('click', () => setAp(ampmIn.value === 'AM' ? 'PM' : 'AM'));
+    const arrows = (e) => { if (e.key === 'ArrowUp') { e.preventDefault(); setAp('AM'); } else if (e.key === 'ArrowDown') { e.preventDefault(); setAp('PM'); } };
+    time.addEventListener('keydown', arrows); ap.addEventListener('keydown', arrows);
     // cities the gazetteer knows, offered as you type
-    let items = [];
+    let items = [], seq = 0;
     const show = () => {
-      sug.innerHTML = items.map((n, i) => `<button type="button" class="sgr" role="option" id="sug-${i}">${esc(n)}</button>`).join('');
+      sug.innerHTML = items.map((it, i) => `<button type="button" class="sgr" role="option" id="sug-${i}" data-i="${i}"><span class="n">${esc(it.name)}</span><span class="d">${esc(it.region)}</span></button>`).join('');
       sug.hidden = !items.length; place.setAttribute('aria-expanded', items.length ? 'true' : 'false');
     };
-    const pick = (n) => { place.value = n; items = []; show(); draw.focus(); };
-    place.addEventListener('input', () => { items = place.value.trim().length >= 2 ? ctx.suggest(place.value) : []; show(); });
-    sug.addEventListener('click', (e) => { const b = e.target.closest('.sgr'); if (b) pick(b.textContent); });
+    const pick = (it) => { place.value = `${it.name}, ${it.region}`; items = []; show(); draw.focus(); };
+    place.addEventListener('input', () => {
+      const my = ++seq, text = place.value.trim();
+      if (text.length < 2) { items = []; show(); return; }
+      ctx.suggest(text).then((list) => { if (my === seq) { items = list; show(); } }).catch(() => {});
+    });
+    sug.addEventListener('click', (e) => { const b = e.target.closest('.sgr'); if (b) pick(items[+b.dataset.i]); });
     place.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); sug.firstElementChild.focus(); } });
     sug.addEventListener('keydown', (e) => {
       const b = e.target.closest('.sgr'); if (!b) return;
@@ -152,14 +156,16 @@ ${errWhere}<p class="note">The city gives longitude, latitude and the time zone 
     });
     // Enter moves down the page; in the city it takes the first suggestion, and with none it draws
     form.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' || e.target.tagName === 'BUTTON') return;
+      if (e.key !== 'Enter') return;
+      if (e.target === ap) { e.preventDefault(); place.focus(); return; }
+      if (e.target.tagName === 'BUTTON') return;
       if (e.target === name) { e.preventDefault(); date.focus(); }
       else if (e.target === date) { e.preventDefault(); time.focus(); }
-      else if (e.target === time) { e.preventDefault(); (ampmIn.value ? place : opts[0]).focus(); }
+      else if (e.target === time) { e.preventDefault(); ap.focus(); }
       else if (e.target === place && items.length) { e.preventDefault(); pick(items[0]); }
     });
     form.addEventListener('submit', (e) => { e.preventDefault(); items = []; show(); const q = {}; new FormData(form).forEach((val, k) => { q[k] = String(val); }); ctx.draw(q); });
-    if (error) { const el = /AM or PM/.test(error) ? opts[0] : step === 2 ? place : date; el.focus(); el.scrollIntoView({ block: 'center' }); }
+    if (error) { const el = step === 2 ? place : date; el.focus(); el.scrollIntoView({ block: 'center' }); }
     else name.focus();
   };
   return page('Your chart', body, OFF, INK, HOME_CSS, mount);

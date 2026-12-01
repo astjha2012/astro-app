@@ -3,7 +3,7 @@
 import * as E from './engine.js';
 import * as G from './gochar.js';
 import * as V from './screens.js';
-import { RECORDS, PLACES, STATES } from './data.js';
+import { RECORDS } from './data.js';
 
 const BASE = new URL(document.baseURI).pathname.replace(/[^/]*$/, '');
 const app = document.getElementById('app');
@@ -86,39 +86,62 @@ function zoneOffsetHours(zone, local) {
   return off / 3600000;
 }
 
-// ---------- the gazetteer, as tools/engine/places.py ----------
+// ---------- the gazetteer: data/places.json as web/places.js, loaded the first time a city is typed ----------
 
-function normalise(s) {
+let gazP = null;
+/** The place table with an index by lower-case name; each name's places come biggest first, as the file is sorted. */
+export function gazetteer() {
+  if (!gazP) gazP = import('./places.js').then((m) => {
+    const d = m.G, idx = new Map();
+    d.keys = d.places.map((e) => e[0].toLowerCase());
+    d.places.forEach((e, i) => { const k = d.keys[i], l = idx.get(k); if (l) l.push(e); else idx.set(k, [e]); });
+    return { d, idx };
+  });
+  return gazP;
+}
+/** 'Aurangabad (Bihar)' -> ['aurangabad', ['bihar']]: the name, then the region words that may follow it. */
+export function parts(s) {
   s = s.trim().toLowerCase().replaceAll('(', ',').replaceAll(')', '').replaceAll('-', ' ');
-  let parts = s.split(',').map((p) => p.trim()).filter(Boolean);
-  const kept = parts.filter((p) => !STATES.includes(p)); parts = kept.length ? kept : parts;
-  return parts.length ? parts[0].replace(/\s+/g, ' ') : '';
+  const ps = s.split(',').map((p) => p.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  return [ps[0] || '', ps.slice(1)];
 }
-export function lookup(place) {
-  const key = normalise(place);
-  if (key in PLACES) return PLACES[key];
-  if (key.includes('aurangabad') && place.toLowerCase().includes('bihar')) return PLACES['aurangabad bihar'];
-  for (const k of Object.keys(PLACES)) if (key.startsWith(k + ' ') || k.startsWith(key + ' ')) return PLACES[k];
-  return null;
+/** What tells two places of one name apart: the state in India, the country elsewhere. */
+export const regionOf = (e, d) => (d.countries[e[5]][0] === 'IN' ? d.admins[e[4]] : d.countries[e[5]][1]);
+
+/** [latitude, longitude, IANA zone] for a place name, with a region after a comma to tell namesakes apart. */
+export async function lookup(place) {
+  const [name, region] = parts(place);
+  if (!name) return null;
+  const { d, idx } = await gazetteer();
+  const cands = idx.get(name);
+  if (!cands) return null;
+  if (region.length) {
+    const want = region.join(' ');
+    const m = cands.filter((e) => { const adm = d.admins[e[4]].toLowerCase(), [cc, country] = d.countries[e[5]]; return (adm && want.includes(adm)) || want.includes(country.toLowerCase()) || region.includes(cc.toLowerCase()); });
+    if (m.length) return [m[0][1], m[0][2], d.tz[m[0][3]]];
+  }
+  const e = cands[0];
+  return [e[1], e[2], d.tz[e[3]]];
 }
 
-const title = (k) => k.split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-/** Up to five cities the gazetteer knows for what has been typed: by start, then by word, then anywhere; one per place. */
-export function suggest(text) {
-  const key = normalise(text);
+/** Up to n {name, region} for what has been typed: by start of name, then by word, then anywhere, biggest first. */
+export async function suggest(text, n = 5) {
+  const key = parts(text)[0];
   if (!key) return [];
+  const { d } = await gazetteer();
   const starts = [], words = [], within = [];
-  for (const k of Object.keys(PLACES)) {
-    if (k.startsWith(key)) starts.push(k);
-    else if (k.split(' ').some((w) => w.startsWith(key))) words.push(k);
-    else if (k.includes(key)) within.push(k);
+  for (let i = 0; i < d.places.length; i++) {
+    const k = d.keys[i];
+    if (k.startsWith(key)) starts.push(d.places[i]);
+    else if (k.split(' ').some((w) => w.startsWith(key))) words.push(d.places[i]);
+    else if (k.includes(key)) within.push(d.places[i]);
   }
-  const seen = new Set(), out = [];
-  for (const k of [...starts, ...words, ...within]) {
-    const id = PLACES[k][0] + ',' + PLACES[k][1];
+  const out = [], seen = new Set();
+  for (const e of [...starts, ...words, ...within]) {
+    const r = regionOf(e, d), id = e[0] + '|' + r;
     if (seen.has(id)) continue;
-    seen.add(id); out.push(title(k));
-    if (out.length === 5) break;
+    seen.add(id); out.push({ name: e[0], region: r });
+    if (out.length === n) break;
   }
   return out;
 }
@@ -127,7 +150,7 @@ export function slugOf(name) { return name.normalize('NFKD').replace(/[^\x00-\x7
 
 // ---------- a chart from the form ----------
 
-export function computeFrom(q) {
+export async function computeFrom(q) {
   const name = (q.name || '').trim() || 'Chart';
   if (!(q.date || '').trim() || !(q.time || '').trim()) throw new Error('Date and time of birth are needed.');
   let timeText = q.time.trim();
@@ -144,7 +167,7 @@ export function computeFrom(q) {
     la = parseFloat(lat); lo = parseFloat(lon); zone = tz || '5.5';
     if (!Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) throw new Error('Latitude and longitude need to be numbers, like 26.152 and 85.897.');
   } else {
-    const g = place ? lookup(place) : null;
+    const g = place ? await lookup(place) : null;
     if (!g) throw new Error(place ? `${place} is not a city this app knows yet. Give latitude, longitude and the UTC offset at birth.` : 'A city is needed, or latitude, longitude and UTC offset.');
     la = g[0]; lo = g[1]; zone = tz || g[2];
   }
@@ -179,6 +202,7 @@ function loadChart(slug) {
 let abort = null, renderId = 0;
 const engine = E.init();
 engine.catch(() => {});
+engine.then(() => gazetteer()).catch(() => {});  // warm the city table while the name and date are typed
 
 function show(page) {
   if (abort) abort.abort();
@@ -218,7 +242,7 @@ async function render() {
 async function draw(q) {
   try {
     await engine;
-    const c = computeFrom(q);
+    const c = await computeFrom(q);
     const slug = saveChart(c);
     history.pushState(null, '', BASE + 'c/' + slug);
     render();
