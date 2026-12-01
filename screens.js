@@ -56,33 +56,62 @@ const fmtMy = (d) => E.fmt(d, '%b %y');
 
 // ---------- home: onboarding ----------
 
+/** 20121990 typed becomes 20/12/1990 as it goes; a deleted slash stays deleted. */
+export function maskDate(v, deleting = false) {
+  const d = v.replace(/\D/g, '').slice(0, 8);
+  let out = d.slice(0, 2);
+  if (d.length > 2 || (d.length === 2 && !deleting)) out += '/' + d.slice(2, 4);
+  if (d.length > 4 || (d.length === 4 && !deleting)) out += '/' + d.slice(4, 8);
+  return out;
+}
+
+/** 716 typed becomes 7:16, 1216 becomes 12:16, on a twelve-hour clock. */
+export function maskTime(v, deleting = false) {
+  const d = v.replace(/\D/g, '').slice(0, 4);
+  if (!d) return '';
+  let h, m;
+  if (d[0] === '0' || d[0] === '1') {
+    if (d.length < 2) return d;
+    const two = +d.slice(0, 2);
+    if (two >= 1 && two <= 12) { h = d.slice(0, 2); m = d.slice(2, 4); } else { h = d[0]; m = d.slice(1, 3); }
+  } else { h = d[0]; m = d.slice(1, 3); }
+  return m.length || !deleting ? h + ':' + m : h;
+}
+
 export function home(error = '', q = {}, step = 0) {
   const v = (k) => esc(q[k] || '');
+  const ampm = (q.ampm || '').toUpperCase();
   const css = `
 .field{background:transparent;border:0;border-radius:0;padding:6px 0 8px;width:100%;outline:none;font-weight:800;font-stretch:125%;font-size:44px;line-height:1;letter-spacing:-.03em;text-transform:uppercase}
-.field::placeholder{color:inherit;opacity:.5}
+.field::placeholder{color:inherit;opacity:.3;font-weight:500;font-stretch:90%}
 .fld{display:flex;flex-direction:column;gap:8px}.fld .lab{transition:opacity .3s}.fld:focus-within .lab{opacity:1}
 .step{margin-top:70px;display:flex;flex-direction:column;gap:28px}.step[hidden]{display:none}
 .note{margin:0;font-size:15px;line-height:1.4}
 .coord{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.coord input{background:transparent;border:0;padding:4px 0;font-size:17px;font-weight:500;outline:none;width:100%}
 .coord input::placeholder{color:inherit;opacity:.35}
 .err{margin:0;font-size:15px;line-height:1.4;font-weight:600}
+.ampm{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{background:transparent;border:0;padding:6px 0 8px;min-height:44px;cursor:pointer;text-align:left;font-size:44px;line-height:1;letter-spacing:-.03em;text-transform:uppercase;font-weight:500;font-stretch:80%;opacity:.5;transition:opacity .3s,font-stretch .45s cubic-bezier(.33,1,.32,1),font-weight .45s cubic-bezier(.33,1,.32,1)}
+.opt[aria-checked=true]{opacity:1;font-weight:800;font-stretch:125%}
+.opt:focus-visible{outline:2px solid currentColor;outline-offset:4px}
 `;
   const err = error ? `<p class="err rise">${esc(error)}</p>` : '';
   const body = `<div class="col">
 <div class="top"><span class="lab" id="step-line">1 of 3</span><span class="dev" lang="hi">जन्म</span></div>
 <form method="post" action="chart" id="ob" autocomplete="off">
 <section class="step rise" data-step="0"><h1 class="hero">Who is this</h1>
-<div class="fld"><label class="lab" for="name">First name</label><input class="field" id="name" name="name" value="${v('name')}" placeholder="Aanya" autocomplete="given-name"></div>
+<div class="fld"><label class="lab" for="name">First name</label><input class="field" id="name" name="name" value="${v('name')}" autocomplete="given-name"></div>
 <p class="note">Only the name goes on your share cards. Birth date, time and place never do, and they stay on this phone.</p></section>
 <section class="step rise" data-step="1" hidden><h1 class="hero">Born when</h1>
-<div class="fld"><label class="lab" for="date">Date, day month year</label><input class="field" id="date" name="date" value="${v('date')}" placeholder="20 12 1988" inputmode="numeric"></div>
-<div class="fld"><label class="lab" for="time">Time, 24 hour, as exact as you have</label><input class="field" id="time" name="time" value="${v('time')}" placeholder="07 16" inputmode="numeric"></div>
+<div class="fld"><label class="lab" for="date">Date of birth</label><input class="field" id="date" name="date" value="${v('date')}" placeholder="DD/MM/YYYY" inputmode="numeric" maxlength="10"></div>
+<div class="fld"><label class="lab" for="time">Time, as exact as you have</label><input class="field" id="time" name="time" value="${v('time')}" placeholder="HH:MM" inputmode="numeric" maxlength="5"></div>
+<div class="fld"><span class="lab" id="ampm-lab">AM or PM</span><div class="ampm" role="radiogroup" aria-labelledby="ampm-lab"><button type="button" class="opt" role="radio" data-v="AM" aria-checked="${ampm === 'AM'}">AM</button><button type="button" class="opt" role="radio" data-v="PM" aria-checked="${ampm === 'PM'}">PM</button></div><input type="hidden" name="ampm" id="ampm" value="${ampm}"></div>
+${step === 1 ? err : ''}
 <p class="note">Ten minutes moves the lagna about 2°30′.</p></section>
 <section class="step rise" data-step="2" hidden><h1 class="hero">Born where</h1>
-<div class="fld"><label class="lab" for="place">City</label><input class="field" id="place" name="place" value="${v('place')}" placeholder="Darbhanga"></div>
+<div class="fld"><label class="lab" for="place">City of birth</label><input class="field" id="place" name="place" value="${v('place')}"></div>
 <div class="fld"><span class="lab">Or latitude, longitude, UTC offset at birth</span><div class="coord"><input name="lat" value="${v('lat')}" placeholder="26.152" aria-label="Latitude" inputmode="decimal"><input name="lon" value="${v('lon')}" placeholder="85.897" aria-label="Longitude" inputmode="decimal"><input name="tz" value="${v('tz')}" placeholder="+5:30" aria-label="UTC offset"></div></div>
-${err}
+${step === 1 ? '' : err}
 <p class="note">The city gives longitude, latitude and the time zone in force that year. Rasi chart, Lahiri.</p></section>
 <div class="foot"><button type="button" class="ulink" id="next">Born when</button><button type="button" class="lab" id="back" style="background:transparent;border:0;padding:0 0 0 12px;min-height:44px;cursor:pointer" hidden>Back</button></div>
 </form>
@@ -90,16 +119,36 @@ ${err}
 </div>`;
   const mount = (signal, ctx) => {
     let s = step;
-    const steps = [...document.querySelectorAll('.step')], next = document.getElementById('next'), back = document.getElementById('back'), line = document.getElementById('step-line'), form = document.getElementById('ob');
+    const $ = (id) => document.getElementById(id);
+    const steps = [...document.querySelectorAll('.step')], next = $('next'), back = $('back'), line = $('step-line'), form = $('ob');
+    const date = $('date'), time = $('time'), ampmIn = $('ampm'), opts = [...document.querySelectorAll('.opt')];
     const labels = ['Born when', 'Born where', 'Draw it'];
     function show() {
       steps.forEach((el, i) => { el.hidden = i !== s; });
       line.textContent = (s + 1) + ' of 3'; next.textContent = labels[s]; next.type = s === 2 ? 'submit' : 'button'; back.hidden = s === 0;
       const f = steps[s].querySelector('input'); if (f && document.activeElement !== f) f.focus();
     }
+    // the separators appear as you type and go when you delete; a finished field hands over to the next
+    const mask = (el, fn, done) => el.addEventListener('input', (e) => {
+      const del = (e.inputType || '').startsWith('delete');
+      const out = fn(el.value, del);
+      if (out !== el.value) el.value = out;
+      if (!del && done(out)) { /* moved on */ }
+    });
+    mask(date, maskDate, (out) => { if (out.length === 10) { time.focus(); return true; } return false; });
+    mask(time, maskTime, (out) => { if (/^\d{1,2}:\d{2}$/.test(out) && !ampmIn.value) { opts[0].focus(); return true; } return false; });
+    opts.forEach((b) => b.addEventListener('click', () => {
+      opts.forEach((o) => o.setAttribute('aria-checked', o === b ? 'true' : 'false')); ampmIn.value = b.dataset.v; next.focus();
+    }));
     next.addEventListener('click', (e) => { if (s < 2) { e.preventDefault(); s++; show(); } });
     back.addEventListener('click', () => { if (s > 0) { s--; show(); } });
-    form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && s < 2) { e.preventDefault(); s++; show(); } });
+    form.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || s >= 2 || e.target.tagName === 'BUTTON') return;
+      e.preventDefault();
+      if (s === 1 && e.target === date) { time.focus(); return; }
+      if (s === 1 && e.target === time && !ampmIn.value) { opts[0].focus(); return; }
+      s++; show();
+    });
     form.addEventListener('submit', (e) => { e.preventDefault(); const q = {}; new FormData(form).forEach((val, k) => { q[k] = String(val); }); ctx.draw(q); });
     show();
   };

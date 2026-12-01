@@ -109,7 +109,12 @@ export function slugOf(name) { return name.normalize('NFKD').replace(/[^\x00-\x7
 export function computeFrom(q) {
   const name = (q.name || '').trim() || 'Chart';
   if (!(q.date || '').trim() || !(q.time || '').trim()) throw new Error('Date and time of birth are needed.');
-  const d = parseDate(q.date), t = parseTime(q.time);
+  let timeText = q.time.trim();
+  if ('ampm' in q) {  // the form asks for a twelve-hour time and AM or PM
+    if (!q.ampm) throw new Error('Choose AM or PM.');
+    timeText += ' ' + q.ampm.toUpperCase();
+  }
+  const d = parseDate(q.date), t = parseTime(timeText);
   const local = E.naive(d.Y, d.m, d.d, t.H, t.M, t.S);
   const place = (q.place || '').trim();
   const lat = (q.lat || '').trim(), lon = (q.lon || '').trim(), tz = (q.tz || '').trim();
