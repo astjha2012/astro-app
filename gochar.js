@@ -47,7 +47,7 @@ export function week(c, start = null, days = 7, tz = null) {
     const planets = {};
     for (const g of GRAHAS) {
       const { lon, speed } = pos[g]; const s = Math.floor(lon / 30);
-      planets[g] = { sign: s, signName: SIGNS[s], deg: Math.round((lon - s * 30) * 100) / 100, house: ((s - lagna) % 12 + 12) % 12 + 1, retro: speed < 0 && !['Surya', 'Chandra', 'Rahu', 'Ketu'].includes(g) };
+      planets[g] = { sign: s, signName: SIGNS[s], deg: Math.round((lon - s * 30) * 100) / 100, lon: E.round4(lon), speed: E.round4(speed), house: ((s - lagna) % 12 + 12) % 12 + 1, retro: speed < 0 && !['Surya', 'Chandra', 'Rahu', 'Ketu'].includes(g) };
     }
     const mh = planets.Chandra.house, ms = planets.Chandra.signName;
     const dayKey = E.fmt(day, '%Y-%m-%d');

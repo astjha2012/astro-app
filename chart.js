@@ -38,6 +38,8 @@ export function layout(house, n) {
 }
 
 /** Wire the chart screen. D is the chart data; `signal` aborts the document-level listeners when the screen goes. */
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 export function initChart(D, signal) {
   const state = { tab: 'd1', active: null, day: 0, sheet: false };
   const $ = (id) => document.getElementById(id);
@@ -88,10 +90,20 @@ export function initChart(D, signal) {
   });
   document.querySelectorAll('#scrub .day').forEach((b) => b.addEventListener('click', () => { state.day = +b.dataset.day; render(); }));
   $('sheet-close').addEventListener('click', () => { state.sheet = false; render(); });
+  // the detailed transit analysis: closed by default, one row per house, each row opens its reading
+  const detail = $('g-detail'), housesEl = $('g-houses'), openRows = new Set(); let detailOpen = false;
+  function renderHouses() {
+    const day = D.week[state.day];
+    housesEl.innerHTML = day.houses.map((H) => '<button type="button" class="hrow" data-h="' + H.house + '" aria-expanded="' + openRows.has(H.house) + '" aria-controls="hb-' + H.house + '"><span class="n">' + esc(D.houses[H.house - 1].name) + '</span><span class="s">' + esc(H.status) + (H.active ? ' · active' : '') + '</span></button><div class="hbody" id="hb-' + H.house + '"' + (openRows.has(H.house) ? '' : ' hidden') + '>' + H.paras.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div>').join('');
+  }
+  if (detail) {
+    detail.addEventListener('click', () => { detailOpen = !detailOpen; detail.setAttribute('aria-expanded', String(detailOpen)); housesEl.hidden = !detailOpen; if (detailOpen) renderHouses(); });
+    housesEl.addEventListener('click', (e) => { const b = e.target.closest('.hrow'); if (!b) return; const h = +b.dataset.h; if (openRows.has(h)) openRows.delete(h); else openRows.add(h); renderHouses(); });
+  }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.sheet) { state.sheet = false; render(); } }, { signal });
 
   function tap(h) {
-    if (state.active === h && state.tab === 'd1') { state.sheet = true; render(); setTimeout(() => $('sheet-close').focus(), 0); return; }
+    if (state.active === h && (state.tab === 'd1' || state.tab === 'gochar')) { state.sheet = true; render(); setTimeout(() => $('sheet-close').focus(), 0); return; }
     state.active = h; state.sheet = false; render();
   }
   function cellPx(h) {
@@ -138,7 +150,7 @@ export function initChart(D, signal) {
     // summary
     const H = a ? D.houses[a - 1] : null;
     $('sum-title').textContent = a ? H.name + ', ' + SIGNS[(lg + a - 1) % 12] : 'Tap a house';
-    $('sum-body').textContent = a ? (occText(a) + '. ' + (state.tab === 'd1' ? 'Tap it again to read.' : 'Lord ' + lordLine(a) + '. Readings open from Rasi.')) : 'The chart stays; the field changes. Rasi, Navamsa, Dasamsa and today.';
+    $('sum-body').textContent = a ? (gochar ? day.houses[a - 1].summary + ' Tap it again to read.' : occText(a) + '. ' + (state.tab === 'd1' ? 'Tap it again to read.' : 'Lord ' + lordLine(a) + '. Readings open from Rasi.')) : 'The chart stays; the field changes. Rasi, Navamsa, Dasamsa and today.';
     // sections
     document.querySelectorAll('.sec').forEach((s) => { s.hidden = s.dataset.sec !== state.tab; });
     if (gochar) {
@@ -146,12 +158,13 @@ export function initChart(D, signal) {
       document.querySelectorAll('#scrub .day').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.day === state.day ? 'true' : 'false'));
       $('moves').innerHTML = day.moves.map(() => '<div class="mv"><span></span><span></span></div>').join('');
       [...$('moves').children].forEach((row, i) => { row.children[0].textContent = day.moves[i][0]; row.children[1].textContent = day.moves[i][1]; });
+      if (detail && detailOpen) renderHouses();
     }
     // sheet
     const sh = $('sheet');
     if (state.sheet && H) {
-      $('sheet-n').textContent = 'House ' + a + ' of 12'; $('sheet-dev').textContent = H.dev + ' भाव'; $('sheet-title').textContent = H.name;
-      $('sheet-sign').textContent = SIGNS[(lg + a - 1) % 12] + '. Lord ' + H.lord + '.'; $('sheet-occ').textContent = H.occ; $('sheet-read').textContent = H.read;
+      $('sheet-n').textContent = 'House ' + a + ' of 12' + (gochar ? ', ' + day.full : ''); $('sheet-dev').textContent = H.dev + ' भाव'; $('sheet-title').textContent = H.name;
+      $('sheet-sign').textContent = SIGNS[(lg + a - 1) % 12] + '. Lord ' + H.lord + '.'; $('sheet-occ').textContent = gochar ? occText(a) : H.occ; $('sheet-read').textContent = gochar ? day.houses[a - 1].paras.join('\n\n') : H.read;
       $('sheet-open').textContent = 'Open ' + H.open; $('sheet-open').setAttribute('href', 'c/' + D.slug + '/graha/' + H.open); $('sheet-share').setAttribute('href', 'c/' + D.slug + '/share/' + H.open);
       sh.style.clipPath = cellPx(a); sh.classList.remove('closed'); void sh.offsetWidth;
       sh.style.clipPath = 'polygon(0px 0px,' + innerWidth + 'px 0px,' + innerWidth + 'px ' + innerHeight + 'px,0px ' + innerHeight + 'px)';

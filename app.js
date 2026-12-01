@@ -3,6 +3,7 @@
 import * as E from './engine.js';
 import * as G from './gochar.js';
 import * as V from './screens.js';
+import * as T from './transits.js';
 import { RECORDS } from './data.js';
 
 const BASE = new URL(document.baseURI).pathname.replace(/[^/]*$/, '');
@@ -236,7 +237,7 @@ async function render() {
     if (!E.GRAHAS.includes(g)) return show(V.notFound());
     return show(m[2] === 'graha' ? V.graha(c, slug, g) : V.share(c, slug, g));
   }
-  show(V.chart(c, slug, G.week(c)));
+  show(V.chart(c, slug, T.forWeek(c, G.week(c))));
 }
 
 async function draw(q) {

@@ -106,7 +106,7 @@ export function home(error = '', q = {}, step = 0) {
 <form method="post" action="chart" id="ob" autocomplete="off" novalidate>
 <section class="sect rise" style="margin-top:22px"><h1 class="hero">Who is this</h1>
 <div class="fld"><label class="lab" for="name">First name</label><input class="field" id="name" name="name" value="${v('name')}" autocomplete="given-name" enterkeyhint="next"></div>
-<p class="note">Only the name goes on your share cards. Birth date, time and place never do, and they stay on this phone.</p></section>
+</section>
 <section class="sect rise" style="animation-delay:.08s"><h2 class="h2">Born when</h2>
 <div class="fld"><label class="lab" for="date">Date of birth</label><input class="field" id="date" name="date" value="${v('date')}" placeholder="DD/MM/YYYY" inputmode="numeric" maxlength="10" enterkeyhint="next"></div>
 <div class="fld"><label class="lab" for="time">Time, as exact as you have</label><div class="trow"><input class="field" id="time" name="time" value="${v('time')}" placeholder="HH:MM" inputmode="numeric" maxlength="5" enterkeyhint="next"><button type="button" class="ap" id="ap" aria-label="${ampm}, tap for ${ampm === 'PM' ? 'AM' : 'PM'}"><span id="ap-v">${ampm}</span><svg class="ud" viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M1.5 6 L5 2.5 L8.5 6"/><path d="M1.5 10 L5 13.5 L8.5 10"/></svg></button></div><input type="hidden" name="ampm" id="ampm" value="${ampm}"></div>
@@ -245,6 +245,8 @@ ${vargaSection('d10', 'Dasamsa', das, L.d10Name)}
 <section class="sec" data-sec="gochar" hidden><div class="lab" style="margin-top:28px" id="g-eyebrow"></div><h2 class="h2" style="margin-top:8px" id="g-moon"></h2><p class="line" id="g-line"></p>
 <nav aria-label="Days" id="scrub" style="margin-top:12px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))">${scrub}</nav>
 <div id="moves" style="margin-top:10px;display:flex;flex-direction:column"></div>
+<button type="button" class="ulink" id="g-detail" aria-expanded="false" aria-controls="g-houses" style="margin-top:28px;align-self:flex-start">Detailed analysis</button>
+<div id="g-houses" style="margin-top:8px;display:flex;flex-direction:column" hidden></div>
 <div class="foot"><a class="ulink" href="c/${esc(slug)}/dasha">Dasha</a><a class="small" href="c/${esc(slug)}/share/Chandra" style="opacity:.7">Share</a></div></section>
 </div>
 <div style="padding:40px 20px 0;display:flex;justify-content:space-between"><a class="small" href="./" style="opacity:.7">New chart</a><a class="small" href="saved" style="opacity:.7">Saved charts</a></div>
@@ -275,6 +277,12 @@ ${vargaSection('d10', 'Dasamsa', das, L.d10Name)}
 .sheet{position:fixed;inset:0;background:#141518;color:#F1F0EA;overflow:auto;z-index:5;transition:clip-path .65s cubic-bezier(.22,1,.36,1),opacity .2s,visibility 0s}
 .sheet.closed{opacity:0;pointer-events:none;visibility:hidden;transition:clip-path .65s cubic-bezier(.22,1,.36,1),opacity .2s .45s,visibility 0s .65s}
 .sheet>*{transition:opacity .25s .3s}.sheet.closed>*{opacity:0;transition:opacity .15s}
+#sheet-read{white-space:pre-line}
+#g-houses[hidden]{display:none}
+.hrow{display:flex;justify-content:space-between;align-items:baseline;gap:16px;width:100%;background:transparent;border:0;padding:12px 0;min-height:44px;cursor:pointer;text-align:left;color:inherit}
+.hrow .n{font-weight:800;font-stretch:125%;font-size:20px;line-height:1;letter-spacing:-.03em;text-transform:uppercase}.hrow .s{font-size:13px;font-weight:500;opacity:.7;text-align:right;white-space:nowrap;transition:opacity .3s}
+.hrow[aria-expanded=true] .s{opacity:1;font-weight:700}
+.hbody{display:flex;flex-direction:column;gap:12px;padding:4px 0 18px;font-size:16px;line-height:1.45}.hbody p{margin:0}.hbody[hidden]{display:none}
 `;
   return page(`${c.name}: chart`, body, OFF, INK, css, (signal) => initChart(data, signal));
 }
