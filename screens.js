@@ -54,7 +54,7 @@ const fmtM = (d) => E.fmt(d, '%b %Y');
 const fmtY = (d) => E.fmt(d, '%Y');
 const fmtMy = (d) => E.fmt(d, '%b %y');
 
-// ---------- home: onboarding ----------
+// ---------- home: onboarding, one page ----------
 
 /** 20121990 typed becomes 20/12/1990 as it goes; a deleted slash stays deleted. */
 export function maskDate(v, deleting = false) {
@@ -78,14 +78,11 @@ export function maskTime(v, deleting = false) {
   return m.length || !deleting ? h + ':' + m : h;
 }
 
-export function home(error = '', q = {}, step = 0) {
-  const v = (k) => esc(q[k] || '');
-  const ampm = (q.ampm || '').toUpperCase();
-  const css = `
+export const HOME_CSS = `
 .field{background:transparent;border:0;border-radius:0;padding:6px 0 8px;width:100%;outline:none;font-weight:800;font-stretch:125%;font-size:44px;line-height:1;letter-spacing:-.03em;text-transform:uppercase}
 .field::placeholder{color:inherit;opacity:.3;font-weight:500;font-stretch:90%}
 .fld{display:flex;flex-direction:column;gap:8px}.fld .lab{transition:opacity .3s}.fld:focus-within .lab{opacity:1}
-.step{margin-top:70px;display:flex;flex-direction:column;gap:28px}.step[hidden]{display:none}
+.sect{margin-top:48px;display:flex;flex-direction:column;gap:24px}
 .note{margin:0;font-size:15px;line-height:1.4}
 .coord{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.coord input{background:transparent;border:0;padding:4px 0;font-size:17px;font-weight:500;outline:none;width:100%}
 .coord input::placeholder{color:inherit;opacity:.35}
@@ -93,66 +90,79 @@ export function home(error = '', q = {}, step = 0) {
 .ampm{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .opt{background:transparent;border:0;padding:6px 0 8px;min-height:44px;cursor:pointer;text-align:left;font-size:44px;line-height:1;letter-spacing:-.03em;text-transform:uppercase;font-weight:500;font-stretch:80%;opacity:.5;transition:opacity .3s,font-stretch .45s cubic-bezier(.33,1,.32,1),font-weight .45s cubic-bezier(.33,1,.32,1)}
 .opt[aria-checked=true]{opacity:1;font-weight:800;font-stretch:125%}
-.opt:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+.opt:focus-visible,.sgr:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.sug{display:flex;flex-direction:column;margin-top:2px}.sug[hidden]{display:none}
+.sgr{background:transparent;border:0;padding:10px 0;min-height:44px;cursor:pointer;text-align:left;font-size:20px;line-height:1;letter-spacing:-.03em;text-transform:uppercase;font-weight:800;font-stretch:125%;opacity:.8}
 `;
+
+export function home(error = '', q = {}, step = 0) {
+  const v = (k) => esc(q[k] || '');
+  const ampm = (q.ampm || '').toUpperCase();
   const err = error ? `<p class="err rise">${esc(error)}</p>` : '';
+  const errWhen = step === 2 ? '' : err, errWhere = step === 2 ? err : '';  // the message sits by the field it is about
   const body = `<div class="col">
-<div class="top"><span class="lab" id="step-line">1 of 3</span><span class="dev" lang="hi">जन्म</span></div>
-<form method="post" action="chart" id="ob" autocomplete="off">
-<section class="step rise" data-step="0"><h1 class="hero">Who is this</h1>
-<div class="fld"><label class="lab" for="name">First name</label><input class="field" id="name" name="name" value="${v('name')}" autocomplete="given-name"></div>
+<div class="top"><a class="small" href="saved" style="opacity:.7">Saved charts</a><span class="dev" lang="hi">जन्म</span></div>
+<form method="post" action="chart" id="ob" autocomplete="off" novalidate>
+<section class="sect rise" style="margin-top:22px"><h1 class="hero">Who is this</h1>
+<div class="fld"><label class="lab" for="name">First name</label><input class="field" id="name" name="name" value="${v('name')}" autocomplete="given-name" enterkeyhint="next"></div>
 <p class="note">Only the name goes on your share cards. Birth date, time and place never do, and they stay on this phone.</p></section>
-<section class="step rise" data-step="1" hidden><h1 class="hero">Born when</h1>
-<div class="fld"><label class="lab" for="date">Date of birth</label><input class="field" id="date" name="date" value="${v('date')}" placeholder="DD/MM/YYYY" inputmode="numeric" maxlength="10"></div>
-<div class="fld"><label class="lab" for="time">Time, as exact as you have</label><input class="field" id="time" name="time" value="${v('time')}" placeholder="HH:MM" inputmode="numeric" maxlength="5"></div>
+<section class="sect rise" style="animation-delay:.08s"><h2 class="h2">Born when</h2>
+<div class="fld"><label class="lab" for="date">Date of birth</label><input class="field" id="date" name="date" value="${v('date')}" placeholder="DD/MM/YYYY" inputmode="numeric" maxlength="10" enterkeyhint="next"></div>
+<div class="fld"><label class="lab" for="time">Time, as exact as you have</label><input class="field" id="time" name="time" value="${v('time')}" placeholder="HH:MM" inputmode="numeric" maxlength="5" enterkeyhint="next"></div>
 <div class="fld"><span class="lab" id="ampm-lab">AM or PM</span><div class="ampm" role="radiogroup" aria-labelledby="ampm-lab"><button type="button" class="opt" role="radio" data-v="AM" aria-checked="${ampm === 'AM'}">AM</button><button type="button" class="opt" role="radio" data-v="PM" aria-checked="${ampm === 'PM'}">PM</button></div><input type="hidden" name="ampm" id="ampm" value="${ampm}"></div>
-${step === 1 ? err : ''}
-<p class="note">Ten minutes moves the lagna about 2°30′.</p></section>
-<section class="step rise" data-step="2" hidden><h1 class="hero">Born where</h1>
-<div class="fld"><label class="lab" for="place">City of birth</label><input class="field" id="place" name="place" value="${v('place')}"></div>
+${errWhen}<p class="note">Ten minutes moves the lagna about 2°30′.</p></section>
+<section class="sect rise" style="animation-delay:.16s"><h2 class="h2">Born where</h2>
+<div class="fld"><label class="lab" for="place">City of birth</label><input class="field" id="place" name="place" value="${v('place')}" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sug"><div class="sug" id="sug" role="listbox" aria-label="Cities" hidden></div></div>
 <div class="fld"><span class="lab">Or latitude, longitude, UTC offset at birth</span><div class="coord"><input name="lat" value="${v('lat')}" placeholder="26.152" aria-label="Latitude" inputmode="decimal"><input name="lon" value="${v('lon')}" placeholder="85.897" aria-label="Longitude" inputmode="decimal"><input name="tz" value="${v('tz')}" placeholder="+5:30" aria-label="UTC offset"></div></div>
-${step === 1 ? '' : err}
-<p class="note">The city gives longitude, latitude and the time zone in force that year. Rasi chart, Lahiri.</p></section>
-<div class="foot"><button type="button" class="ulink" id="next">Born when</button><button type="button" class="lab" id="back" style="background:transparent;border:0;padding:0 0 0 12px;min-height:44px;cursor:pointer" hidden>Back</button></div>
+${errWhere}<p class="note">The city gives longitude, latitude and the time zone in force that year. Rasi chart, Lahiri.</p></section>
+<div class="foot" style="margin-top:36px"><button type="submit" class="ulink" id="draw">Draw it</button></div>
 </form>
-<a class="small" href="saved" style="margin-top:36px;opacity:.7">Saved charts</a>
 </div>`;
   const mount = (signal, ctx) => {
-    let s = step;
     const $ = (id) => document.getElementById(id);
-    const steps = [...document.querySelectorAll('.step')], next = $('next'), back = $('back'), line = $('step-line'), form = $('ob');
-    const date = $('date'), time = $('time'), ampmIn = $('ampm'), opts = [...document.querySelectorAll('.opt')];
-    const labels = ['Born when', 'Born where', 'Draw it'];
-    function show() {
-      steps.forEach((el, i) => { el.hidden = i !== s; });
-      line.textContent = (s + 1) + ' of 3'; next.textContent = labels[s]; next.type = s === 2 ? 'submit' : 'button'; back.hidden = s === 0;
-      const f = steps[s].querySelector('input'); if (f && document.activeElement !== f) f.focus();
-    }
+    const form = $('ob'), name = $('name'), date = $('date'), time = $('time'), ampmIn = $('ampm'), place = $('place'), sug = $('sug'), draw = $('draw');
+    const opts = [...form.querySelectorAll('.opt')];
     // the separators appear as you type and go when you delete; a finished field hands over to the next
     const mask = (el, fn, done) => el.addEventListener('input', (e) => {
       const del = (e.inputType || '').startsWith('delete');
       const out = fn(el.value, del);
       if (out !== el.value) el.value = out;
-      if (!del && done(out)) { /* moved on */ }
+      if (!del) done(out);
     });
-    mask(date, maskDate, (out) => { if (out.length === 10) { time.focus(); return true; } return false; });
-    mask(time, maskTime, (out) => { if (/^\d{1,2}:\d{2}$/.test(out) && !ampmIn.value) { opts[0].focus(); return true; } return false; });
+    mask(date, maskDate, (out) => { if (out.length === 10) time.focus(); });
+    mask(time, maskTime, (out) => { if (/^\d{1,2}:\d{2}$/.test(out) && !ampmIn.value) opts[0].focus(); });
     opts.forEach((b) => b.addEventListener('click', () => {
-      opts.forEach((o) => o.setAttribute('aria-checked', o === b ? 'true' : 'false')); ampmIn.value = b.dataset.v; next.focus();
+      opts.forEach((o) => o.setAttribute('aria-checked', o === b ? 'true' : 'false')); ampmIn.value = b.dataset.v;
+      (place.value ? draw : place).focus();
     }));
-    next.addEventListener('click', (e) => { if (s < 2) { e.preventDefault(); s++; show(); } });
-    back.addEventListener('click', () => { if (s > 0) { s--; show(); } });
-    form.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' || s >= 2 || e.target.tagName === 'BUTTON') return;
-      e.preventDefault();
-      if (s === 1 && e.target === date) { time.focus(); return; }
-      if (s === 1 && e.target === time && !ampmIn.value) { opts[0].focus(); return; }
-      s++; show();
+    // cities the gazetteer knows, offered as you type
+    let items = [];
+    const show = () => {
+      sug.innerHTML = items.map((n, i) => `<button type="button" class="sgr" role="option" id="sug-${i}">${esc(n)}</button>`).join('');
+      sug.hidden = !items.length; place.setAttribute('aria-expanded', items.length ? 'true' : 'false');
+    };
+    const pick = (n) => { place.value = n; items = []; show(); draw.focus(); };
+    place.addEventListener('input', () => { items = place.value.trim().length >= 2 ? ctx.suggest(place.value) : []; show(); });
+    sug.addEventListener('click', (e) => { const b = e.target.closest('.sgr'); if (b) pick(b.textContent); });
+    place.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); sug.firstElementChild.focus(); } });
+    sug.addEventListener('keydown', (e) => {
+      const b = e.target.closest('.sgr'); if (!b) return;
+      if (e.key === 'ArrowDown' && b.nextElementSibling) { e.preventDefault(); b.nextElementSibling.focus(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); (b.previousElementSibling || place).focus(); }
     });
-    form.addEventListener('submit', (e) => { e.preventDefault(); const q = {}; new FormData(form).forEach((val, k) => { q[k] = String(val); }); ctx.draw(q); });
-    show();
+    // Enter moves down the page; in the city it takes the first suggestion, and with none it draws
+    form.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.target.tagName === 'BUTTON') return;
+      if (e.target === name) { e.preventDefault(); date.focus(); }
+      else if (e.target === date) { e.preventDefault(); time.focus(); }
+      else if (e.target === time) { e.preventDefault(); (ampmIn.value ? place : opts[0]).focus(); }
+      else if (e.target === place && items.length) { e.preventDefault(); pick(items[0]); }
+    });
+    form.addEventListener('submit', (e) => { e.preventDefault(); items = []; show(); const q = {}; new FormData(form).forEach((val, k) => { q[k] = String(val); }); ctx.draw(q); });
+    if (error) { const el = /AM or PM/.test(error) ? opts[0] : step === 2 ? place : date; el.focus(); el.scrollIntoView({ block: 'center' }); }
+    else name.focus();
   };
-  return page('Your chart', body, OFF, INK, css, mount);
+  return page('Your chart', body, OFF, INK, HOME_CSS, mount);
 }
 
 // ---------- saved charts ----------
@@ -229,7 +239,7 @@ ${vargaSection('d10', 'Dasamsa', das, L.d10Name)}
 <section class="sec" data-sec="gochar" hidden><div class="lab" style="margin-top:28px" id="g-eyebrow"></div><h2 class="h2" style="margin-top:8px" id="g-moon"></h2><p class="line" id="g-line"></p>
 <nav aria-label="Days" id="scrub" style="margin-top:12px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))">${scrub}</nav>
 <div id="moves" style="margin-top:10px;display:flex;flex-direction:column"></div>
-<div class="foot"><a class="ulink" href="c/${esc(slug)}/dasha">Dasha</a><a class="small" href="saved" style="opacity:.7">Saved charts</a></div></section>
+<div class="foot"><a class="ulink" href="c/${esc(slug)}/dasha">Dasha</a><a class="small" href="c/${esc(slug)}/share/Chandra" style="opacity:.7">Share</a></div></section>
 </div>
 <div style="padding:40px 20px 0;display:flex;justify-content:space-between"><a class="small" href="./" style="opacity:.7">New chart</a><a class="small" href="saved" style="opacity:.7">Saved charts</a></div>
 </div>
@@ -351,7 +361,7 @@ export function dasha(c, slug) {
 <div class="rise" style="margin-top:24px;display:flex;flex-direction:column;animation-delay:.08s">${rows}</div>
 <div class="rise" style="margin-top:24px;display:flex;flex-direction:column;gap:12px;animation-delay:.16s"><span class="lab">Inside ${runLord}</span><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;font-size:14px;line-height:1.3;font-weight:400">${antars}</div></div>
 <p class="rise" style="margin:24px 0 0;font-size:17px;line-height:1.45;animation-delay:.24s">${esc(para)}</p>
-<div class="foot"><a class="ulink" href="c/${esc(slug)}">Chart</a><a class="small" href="c/${esc(slug)}/graha/${runLord}" style="opacity:.7">Open ${runLord}</a></div>
+<div class="foot"><a class="ulink" href="c/${esc(slug)}/graha/${runLord}">Open ${runLord}</a><a class="small" href="c/${esc(slug)}/share/${runLord}" style="opacity:.7">Share</a></div>
 </div>`;
   return page(`${c.name}: dasha`, body, OFF, INK, css);
 }

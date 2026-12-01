@@ -102,6 +102,27 @@ export function lookup(place) {
   return null;
 }
 
+const title = (k) => k.split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+/** Up to five cities the gazetteer knows for what has been typed: by start, then by word, then anywhere; one per place. */
+export function suggest(text) {
+  const key = normalise(text);
+  if (!key) return [];
+  const starts = [], words = [], within = [];
+  for (const k of Object.keys(PLACES)) {
+    if (k.startsWith(key)) starts.push(k);
+    else if (k.split(' ').some((w) => w.startsWith(key))) words.push(k);
+    else if (k.includes(key)) within.push(k);
+  }
+  const seen = new Set(), out = [];
+  for (const k of [...starts, ...words, ...within]) {
+    const id = PLACES[k][0] + ',' + PLACES[k][1];
+    if (seen.has(id)) continue;
+    seen.add(id); out.push(title(k));
+    if (out.length === 5) break;
+  }
+  return out;
+}
+
 export function slugOf(name) { return name.normalize('NFKD').replace(/[^\x00-\x7F]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
 
 // ---------- a chart from the form ----------
@@ -208,7 +229,7 @@ async function draw(q) {
     show(V.home(msg, q, step));
   }
 }
-const ctx = { draw };
+const ctx = { draw, suggest };
 
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href]');
